@@ -1,0 +1,1161 @@
+---
+title: "Factory definition as code"
+source: "https://docs.warp.dev/factories/factory-as-code/"
+author:
+published: 2026-11-24
+created: 2026-11-25
+description: "Look up the file structure, configuration fields, and supported values used to define factory agents, automations, and other resources."
+tags:
+  - "clippings"
+---
+A factory definition is a versioned tree of YAML and Markdown files rooted at `factory.yaml`. It can define a Blueprint workflow, agents, automations, runners, model routers, benchmarks, scorers, skills, and webhooks. Keys are case-sensitive.
+
+Blueprints call the factory’s configured agents *workers*. Worker definitions select their instructions and execution settings; stage assignments select which work they perform.
+
+For working definitions you can copy, see [warp-factory-examples](https://github.com/warpdotdev/warp-factory-examples).
+
+## Where the definition lives
+
+Choose where to host the definition when you create a factory:
+
+- **Warp-managed (default)** - Edit the definition in the [Warp Factories web app](https://docs.warp.dev/factories/factory-dashboard/) or [clone its Git repository](https://docs.warp.dev/factories/factory-dashboard/#clone-a-warp-hosted-definition) to work locally. Push local changes to a separate branch, then review and merge them in the factory dashboard.
+- **GitHub** - On paid plans, keep the definition in your own repository. The web app links to the files in a read-only view. Merges to the production branch (`main` by default) update the factory. See [plan eligibility](https://docs.warp.dev/support-and-community/plans-and-billing/plans-pricing-refunds/#warp-factories-plans).
+
+Both modes share the file format. You can link a Warp-managed factory to GitHub later.
+
+The definition repository stores configuration, not the execution environment or run data. Configure [execution hosting](https://docs.warp.dev/factories/infrastructure-and-security/#choose-an-execution-host) and [run-data storage](https://docs.warp.dev/factories/self-hosting/data-storage/) separately.
+
+Work items, runs, and metrics live in the web app, not in the definition.
+
+## Directory structure
+
+New Blueprint factories use `workers/<name>/worker.md`. Existing definitions can use `agents/<name>/agent.md`. Keep your definition’s existing root and filenames. `agents/` and `workers/` cannot be combined in one definition.
+
+Paths identify resources: `workers/reviewer/worker.md` defines a worker named `reviewer`. Some resources also declare a name or display label in their fields. The tree and file examples below use the supported `agents/` layout.
+
+```text
+factory.yaml
+agents/
+  foreman/
+    agent.md
+    skills/
+      shared.yaml
+      incident-triage/
+        SKILL.md
+  reviewer/
+    agent.md
+automations/
+  labeled-issue/
+    automation.md
+runners/
+  linux-build.yaml
+routers/
+  by-task.yaml
+benchmarks/
+  pull-request-review/
+    suite.yaml
+    tasks/
+      broken-doc-link.yaml
+scorers/
+  tests-run/
+    scorer.md
+skills/
+  shared.yaml
+  repository-conventions/
+    SKILL.md
+webhooks/
+  internal-ci.yaml
+```
+
+See the [example factory definition](#example-factory-definition), the minimal [`single-repo-quickstart`](https://github.com/warpdotdev/warp-factory-examples/tree/484a8b431d79407a4623b57503be1dd983080cf5/examples/single-repo-quickstart), or the full [`sdlc-issue-to-pr`](https://github.com/warpdotdev/warp-factory-examples/tree/484a8b431d79407a4623b57503be1dd983080cf5/examples/sdlc-issue-to-pr).
+
+### Worker and agent field names
+
+The schema accepts worker-named fields and their legacy agent-named aliases. Set only one name from each pair in the same object.
+
+| Worker field | Legacy alias | Location |
+| --- | --- | --- |
+| `workerDefaults` | `agentDefaults` | `factory.yaml` |
+| `workerRole` | `agentType` | Worker or agent frontmatter |
+| `worker` | `agent` | Automation frontmatter or benchmark suite |
+| `workers` | `agents` | Scorer frontmatter or a benchmark configuration |
+
+In a benchmark configuration’s `workers` list, each entry names its target with `worker`. In the legacy `agents` list, each entry uses `agent`:
+
+```yaml
+configurations:
+  - name: Baseline
+    workers:
+      - worker: reviewer
+        model: auto
+```
+
+## Validate a definition
+
+Warp validates syntax, required fields, and resource access before applying a definition. A Warp-managed factory validates on save; a GitHub-backed factory validates in pull requests to its production branch by default. Use [`github.factoryConfigChecks`](#github) to extend checks to other branches. Warp applies the definition as one unit and keeps the last valid definition if validation fails.
+
+### Pull request checks
+
+The `warp/factory-config` check validates definition changes against your team and factory. For check results, branch protection, and troubleshooting, see [factory-definition pull request checks](https://docs.warp.dev/factories/integrations/github/#factory-definition-pull-request-checks).
+
+### Validate locally or in CI
+
+The [`warp-factory-examples`](https://github.com/warpdotdev/warp-factory-examples) repository includes [`validate_factory_files.py`](https://github.com/warpdotdev/warp-factory-examples/blob/main/scripts/validate_factory_files.py). From a checkout of that repository, run the script against your definition’s root directory. It requires Python 3 and a network connection to Warp’s validation service, but no Warp login or existing factory.
+
+```bash
+python3 scripts/validate_factory_files.py FACTORY_ROOT
+```
+
+Replace `FACTORY_ROOT` with the directory containing `factory.yaml`. The script submits factory, agent, automation, runner, and scorer files to Warp’s validation service and reports errors by file and line. It doesn’t submit routers, benchmarks, webhooks, or skills.
+
+A pass doesn’t confirm runner references or team-dependent resources such as secrets and environments. Use the [factory pull request checks](#pull-request-checks) and validation when the definition is applied for the remaining checks.
+
+For a CI job built on the script, see the example repository’s [validation workflow](https://github.com/warpdotdev/warp-factory-examples/blob/main/.github/workflows/validate.yml).
+
+### Validate with a coding agent
+
+- **Warp Agent** - Ask the Warp Agent to change or check the definition. Its `factory-files` skill validates before opening a pull request. For example: “Add a nightly dependency-audit automation and validate the definition.”
+- **Factory MCP** - Connect another coding agent to [Factory MCP](https://docs.warp.dev/factories/factory-mcp/) for schema and validation tools.
+- **Other agents** - Have the agent run the [validator script](#validate-locally-or-in-ci).
+
+## JSON Schema
+
+Warp publishes unauthenticated JSON Schemas for editor completion and validation. They describe each field and reject unknown keys.
+
+- `https://app.warp.dev/api/v1/factory-files/schemas` - Lists supported versions and the current version.
+- `https://app.warp.dev/api/v1/factory-files/schemas/v1alpha1` - Returns all `v1alpha1` documents, keyed by document name.
+- `https://app.warp.dev/api/v1/factory-files/schemas/v1alpha1/<document>` - Returns one document for use as a schema reference.
+
+| Schema document | Applies to |
+| --- | --- |
+| `factory.schema.json` | `factory.yaml` |
+| `agent.schema.json` | Agent Markdown frontmatter |
+| `automation.schema.json` | Automation Markdown frontmatter |
+| `scorer.schema.json` | Scorer Markdown frontmatter |
+| `runner.schema.json` | Runner YAML files |
+| `router.schema.json` | Model-router YAML files |
+| `webhook.schema.json` | Webhook YAML files |
+| `benchmark_suite.schema.json` | Benchmark suite YAML files |
+| `benchmark_suite_task.schema.json` | Benchmark task YAML files |
+| `skill_reference.schema.json` | Shared or worker-specific skill reference YAML files |
+| `common.schema.json` | Shared field definitions |
+
+For completion and inline validation in the VS Code YAML extension, add the document URL on the first line:
+
+```yaml
+# yaml-language-server: $schema=https://app.warp.dev/api/v1/factory-files/schemas/v1alpha1/factory.schema.json
+schemaVersion: v1alpha1
+name: payments-factory
+```
+
+This YAML-extension configuration doesn’t validate Markdown frontmatter. Use one of the [definition validators](#validate-a-definition) for Markdown files.
+
+## factory.yaml
+
+**Required resource.** The root document names the factory, scopes it to repositories, and sets execution defaults.
+
+```yaml
+schemaVersion: v1alpha1
+name: payments-factory
+repositories:
+  - owner: acme
+    name: payments-service
+agentDefaults:
+  model: auto
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `schemaVersion` | Yes | None | `v1alpha1`. Existing definitions using the compatible alias `v1alpha2` remain supported, with or without a Blueprint. |
+| `name` | Yes | None | The factory’s name. |
+| `description` | No | Not specified | What the factory is for. |
+
+### blueprint
+
+**Optional.**
+
+Declares the workflow’s stages, workers, transitions, and gates. See [Blueprints](https://docs.warp.dev/factories/blueprints/) for the model and [Running an issue-to-PR Blueprint](https://docs.warp.dev/guides/agent-workflows/running-an-issue-to-pr-blueprint/) for the complete exercise.
+
+The Blueprint derives worker delegation from stage assignments.
+
+| Field | Description |
+| --- | --- |
+| `worker` | Required. Worker that drives the workflow; must name the declared foreman. |
+| `start.to` | Required. Entry transition or ordered list of conditional transitions. |
+| `stages` | Required. Mapping of stage names to stage definitions. Names must be unique; `start` and `end` are reserved. |
+| `stages.NAME.worker` | Required. Declared worker that performs the stage. |
+| `stages.NAME.inputs`, `stages.NAME.outputs` | Optional prose contracts describing the context to supply and the result to return. Not typed schemas. |
+| `stages.NAME.prompt` | Required for a leaf stage. Inline instructions, or a mapping with `file` naming a prompt file relative to the definition root. |
+| `stages.NAME.start`, `stages.NAME.stages` | For a group of stages, use these instead of `prompt`. The group’s worker drives its internal workflow. |
+| `stages.NAME.gates` | Optional mapping of gate names to questions for a person. |
+| `stages.NAME.to` | Required. A sibling stage name or `end`, or an ordered list of objects with `stage` and `when`. |
+
+Each gate requires `prompt` and `outputs`, describing the question and acceptable answers. Optional `when` is a prose condition; omit it to ask after the stage’s work. For a leaf stage with `when`, the assigned worker checks the condition during work and again at completion. Every entry in a conditional transition list requires `when`. Use a scalar such as `to: implement` for one unconditional transition.
+
+Stage names are unique across the Blueprint. A transition targets a sibling stage or `end`; a group’s `end` returns its outputs to the enclosing workflow. See [Defining Blueprint stages](https://docs.warp.dev/factories/blueprints/stages/), [Configuring Blueprint transitions](https://docs.warp.dev/factories/blueprints/routes/), and [Adding gates to a Blueprint](https://docs.warp.dev/factories/blueprints/gates/) for configuration examples.
+
+This fragment adds plan approval before implementation. It assumes `agents/foreman/agent.md` declares the foreman and `agents/implementer/agent.md` declares the implementation worker. Keep their execution settings in those files.
+
+```yaml
+schemaVersion: v1alpha1
+blueprint:
+  worker: foreman
+  start:
+    to: plan
+  stages:
+    plan:
+      worker: foreman
+      inputs: The request and repository context.
+      outputs: A plan and the plan-review answer.
+      prompt: Propose a short plan. Do not edit code.
+      gates:
+        plan-review:
+          prompt: Approve this plan or request changes.
+          outputs: Approval, or requested changes to the plan.
+      to:
+        - stage: plan
+          when: The plan-review answer requests changes.
+        - stage: implement
+          when: The plan-review answer approves the plan.
+    implement:
+      worker: implementer
+      inputs: The approved plan.
+      outputs: A draft PR and verification results.
+      prompt: Implement the plan, run checks, and return a draft PR. Do not merge.
+      to: end
+```
+
+Retain the other required `factory.yaml` fields when adding the fragment, then [validate the complete definition](#validate-a-definition). A parser pass checks structure and references, not whether the prose covers every outcome or the run has the required access.
+
+### alias
+
+**Optional.** The handle used to @-mention the foreman on platforms such as Slack and Linear. The factory dashboard labels it “Foreman name”. It accepts up to 60 letters, numbers, spaces, `.`, `_`, and `-`, and is case-insensitively unique in the workspace.
+
+### credentialStrategy
+
+**Optional.** Whose credentials runs use: `EXECUTOR` for the identity executing the run, or `CREATOR` for the user who created it. `CREATOR` requires a paid plan. Omitting the key preserves the stored setting; the factory default is `EXECUTOR`. Agents can override the strategy by role.
+
+### restrictFollowupsToStarter
+
+**Optional.** Boolean; defaults to `false`. Set to `true` to limit follow-up messages to the Warp user who started the run. Senders on Slack, GitHub, Linear, and other integrations are matched to their Warp account. Other users, unidentified senders, and bots cannot send messages that steer that user’s run. Other users can start a separate request.
+
+The restriction applies across the factory, including child runs, which use the original run’s starter. It doesn’t restrict runs without a human starter. Schedules, system messages, and automation events that report state rather than carry a person’s message, such as CI results, remain eligible to continue runs. Agent messages within the same run tree and follow-ups from other runs started by the same person are also allowed.
+
+To restrict follow-ups in your existing definition, add these root-level fields to `factory.yaml`:
+
+```yaml
+restrictFollowupsToStarter: true
+allowServiceAccountFollowups: false
+```
+
+Omitting `restrictFollowupsToStarter` or setting it to `false` disables this restriction when you apply the definition.
+
+### allowServiceAccountFollowups
+
+**Optional.** Boolean; defaults to `false`. Set to `true` to accept follow-ups authenticated with a team-issued service-account API key even when `restrictFollowupsToStarter` is `true`. This exception doesn’t include system-generated run or sandbox keys, or messages attributed to another person. It has no effect when `restrictFollowupsToStarter` is `false`.
+
+### automations
+
+**Optional.** Factory-wide automation settings. `automations.githubOnboardingNotices` defaults to `true`. Set it to `false` to suppress GitHub account-connection and team-membership notices. Users still need a connected GitHub account and active membership in the factory’s Warp team to trigger its GitHub automations.
+
+```yaml
+automations:
+  githubOnboardingNotices: false
+```
+
+### github
+
+**Optional.** GitHub-specific settings. `github.factoryConfigChecks` accepts `main` (the default) or `all`. `main` checks pull requests targeting the factory’s production branch, regardless of its name. `all` checks pull requests targeting any branch; it doesn’t change which branch deploys the factory.
+
+```yaml
+github:
+  factoryConfigChecks: all
+```
+
+Checks use the pull request’s changed paths to decide whether validation is needed, then validate its complete head snapshot. Base-only edits and advances to the base or production branch don’t refresh unchanged pull request checks. See [factory-definition pull request checks](https://docs.warp.dev/factories/integrations/github/#factory-definition-pull-request-checks).
+
+#### github.mcpEnabled
+
+**Optional.** Boolean; defaults to `false` when omitted from the definition. Set to `true` to use managed GitHub MCP tools instead of the GitHub CLI for new Warp-hosted runs. New factories are created with this setting enabled; existing factories aren’t opted in automatically.
+
+```yaml
+github:
+  mcpEnabled: true
+```
+
+See [GitHub MCP](https://docs.warp.dev/factories/integrations/github/#github-mcp) for setup, the Integrations toggle, and run behavior.
+
+### codeForges
+
+**Optional.** The enabled code hosts: `GITHUB`, `GITLAB`, and `AZURE_DEVOPS`. Omit the key to preserve them. With multiple hosts, set `codeForge` on every repository. An empty `codeForges` list requires empty `repositories` and configures no code host.
+
+### repositories
+
+**Required.** The factory’s repositories. The list can be empty. Each entry requires `owner` and `name`; optional `codeForge` selects `GITHUB`, `GITLAB`, or `AZURE_DEVOPS`. With multiple [`codeForges`](#codeforges), every repository requires `codeForge`.
+
+```yaml
+codeForges:
+  - GITHUB
+  - GITLAB
+repositories:
+  - codeForge: GITHUB
+    owner: acme
+    name: payments-service
+  - codeForge: GITLAB
+    owner: acme/platform
+    name: deployment-config
+```
+
+### benchmarkRepoSubstitutions
+
+**Optional.** Repository substitutions for benchmark starting states. Each entry requires `source` and `target` objects, each with `codeForge`, `owner`, and `name`. Both `codeForge` values must be `GITHUB`; the source must belong to the factory, and the target must not.
+
+### secrets
+
+**Optional.** Names of [managed secrets](https://docs.warp.dev/factories/secrets/) granted to every agent, in addition to secrets declared by an agent.
+
+### networkPolicy
+
+**Optional.** Restricts outbound network access for factory runs. Declare `networkPolicy` at the root of `factory.yaml` for every factory agent, or in an agent’s frontmatter for that agent.
+
+If neither scope declares a policy, outbound access is unrestricted. Once either scope declares a policy, hosts not allowed by the combined policy are blocked, except for services required for the platform to function.
+
+```yaml
+schemaVersion: v1alpha1
+name: payments-factory
+repositories:
+  - owner: acme
+    name: payments-service
+agentDefaults:
+  model: auto
+networkPolicy:
+  extends: warp/package-registries@1.0.0
+  allowedHosts:
+    - api.example.com
+  deniedHosts:
+    - blocked.example.com
+```
+
+| Field under `networkPolicy` | Description |
+| --- | --- |
+| `allowedHosts` | Optional list of hostnames or literal IP addresses to allow. |
+| `deniedHosts` | Optional list of hostnames or literal IP addresses to remove from user-configured allowances at either scope, including built-in policies. |
+| `extends` | Optional built-in policy reference, or list of references, in the form `<policy-name>@<version-selector>`. |
+
+Host entries don’t accept URLs, ports, CIDRs, or wildcards. Hostnames are normalized to lowercase.
+
+An omitted or `null` policy contributes no restrictions at that scope. A policy containing only `deniedHosts` is not an unrestricted-access denylist.
+
+For failed requests, see [network troubleshooting and blocked-host diagnostics](https://docs.warp.dev/factories/troubleshooting/#network-requests-fail-during-a-run).
+
+#### Factory and agent scope
+
+Factory and agent allowances combine; the agent policy doesn’t replace the factory policy. A denial at either scope takes precedence over an allowance at either scope, including hosts supplied by `extends`.
+
+For example, this agent adds access to a documentation service but cannot re-allow the host denied in `factory.yaml` above:
+
+```markdown
+---
+agentType: REVIEW
+networkPolicy:
+  allowedHosts:
+    - docs.example.com
+    - blocked.example.com
+---
+
+Review pull requests against the service documentation.
+```
+
+Policies cannot block services required for the platform to function, even through `deniedHosts`. Warp adds the required access for the run, including its repository forges, configured MCP servers, image registry, and agent data storage.
+
+#### Denying all outbound access
+
+To deny all outbound network access except required platform services, set an empty policy in `factory.yaml` and remove any `allowedHosts` or `extends` from agent policies:
+
+```yaml
+networkPolicy: {}
+```
+
+An empty policy contributes no allowed hosts. Allowances from the other scope still apply, so an empty agent policy does not cancel factory allowances.
+
+#### Built-in policies and versions
+
+Built-in policies supply reusable allowed-host lists:
+
+| Policy name | Purpose |
+| --- | --- |
+| `warp/claude-code` | Inference and authentication services for Claude Code. |
+| `warp/codex` | Inference and authentication services for Codex. |
+| `warp/package-registries` | Package registries and source or release downloads used by development toolchains. |
+
+Use an exact version such as `warp/package-registries@1.0.0` to pin the policy. A semantic-version range such as `warp/claude-code@^1` selects the highest matching version; `warp/codex@latest` selects the highest stable version.
+
+To combine policies, use a list:
+
+```yaml
+networkPolicy:
+  extends:
+    - warp/package-registries@1.0.0
+    - warp/claude-code@^1
+```
+
+Query `GET /api/v1/networking/policies` on the Warp Platform API for available policy names and versions. For authentication, see the [API reference](https://docs.warp.dev/api).
+
+```http
+GET https://app.warp.dev/api/v1/networking/policies
+```
+
+The response groups policies by `name`, with `latest_version` and a `versions` list. Each version includes `version`, `is_latest`, and `allowed_hosts`. The catalog excludes the platform’s required-service allowances.
+
+#### Kubernetes support
+
+Network controls for the self-hosted Kubernetes backend are pending. Don’t rely on `networkPolicy` to restrict Kubernetes task pods.
+
+### mcpServers
+
+**Optional.** [MCP servers](https://docs.warp.dev/factories/mcp/) granted to every agent, keyed by the name shown to the agent. Each entry selects exactly one transport:
+
+- `warpId` - A Warp-managed MCP server ID.
+- `command` - A stdio command. Optional `args` is a list of strings, and optional `env` maps names to string values.
+- `url` - An absolute HTTP or HTTPS URL. Optional `headers` maps header names to string values.
+
+Don’t put credentials in `env` or `headers`. Reference a [managed secret](https://docs.warp.dev/factories/secrets/) as `{{SECRET_NAME}}`, or use `warpId` for a [managed MCP installation](https://docs.warp.dev/factories/mcp/#oauth-authentication).
+
+```yaml
+mcpServers:
+  sentry:
+    warpId: SENTRY_MCP_SERVER_ID
+```
+
+### cloudProviders
+
+**Optional.** Cloud-provider identity federation for agent runs:
+
+| Field under `cloudProviders` | Required | Description |
+| --- | --- | --- |
+| `gcp.projectNumber` | For Google Cloud | Project number. Quote it so YAML keeps it as a string. |
+| `gcp.workloadIdentityFederationPoolId` | For Google Cloud | Workload identity federation pool ID. |
+| `gcp.workloadIdentityFederationProviderId` | For Google Cloud | Workload identity federation provider ID. |
+| `gcp.serviceAccountEmail` | No | Service account to use. |
+| `aws.roleArn` | For AWS | Role ARN for agent runs. |
+
+```yaml
+cloudProviders:
+  aws:
+    roleArn: arn:aws:iam::123456789012:role/warp-factory
+```
+
+### integrations
+
+**Optional.** The integration providers attached to the factory: `slack`, `microsoft-teams`, `linear`, and `jira`. Each entry requires `type`. Declare at most one issue tracker because `linear` and `jira` are mutually exclusive. Code-forge access comes from `repositories`, not this list.
+
+Omit `integrations` to preserve the currently attached providers. Set it to an empty list to detach every provider.
+
+```yaml
+integrations:
+  - type: slack
+  - type: linear
+```
+
+For Slack and Microsoft Teams, `slack.autoRespondToThreadReplies` and `microsoft-teams.autoRespondToThreadReplies` control whether eligible plain replies in an existing factory thread can continue work without another mention. The Slack setting defaults to `true`. The Microsoft Teams setting defaults to `true` when the shared per-factory reply setting is enabled.
+
+```yaml
+integrations:
+  - type: slack
+    slack:
+      autoRespondToThreadReplies: false
+```
+
+For issue discovery and routing, use automation filters such as `team_ids` and `project_keys`.
+
+### Compatibility fields
+
+| Field | Behavior |
+| --- | --- |
+| `integrations[].linear.teamIds`, `integrations[].jira.projectKeys` | Accepted but ignored for issue discovery and routing; omitted when Warp rewrites the definition. |
+| `providers` | Optional legacy alias for [`cloudProviders`](#cloudproviders), with the same keys. Use `cloudProviders` in new files; Warp writes that key when updating older definitions. |
+
+### scorerDefaults
+
+**Optional.** Sets `runner`, `secrets`, and `mcpServers` for file-defined scorers. A scorer can override each value. The `mcpServers` map uses the [factory-level transport syntax](#mcpservers).
+
+### selfImprovement
+
+**Optional.** Configures scheduled self-improvement for a GitHub-backed factory:
+
+- `failedRunThreshold` - Distinct scored failures per agent required before a scheduled self-improvement run. Use a value from 1 through 50, or omit it for the server default.
+- `reviewerType` - The pool used to request one reviewer: `admins` (the default), `team`, `custom`, or `none`.
+- `reviewerEmails` - Required when `reviewerType` is `custom` and invalid otherwise. Values must be active members of the factory’s team.
+
+### agentDefaults
+
+**Required as `workerDefaults` or `agentDefaults`.** Set only one. Execution defaults inherited by every agent. Declare exactly one of [`model`](#agentdefaultsmodel) or [`harness`](#agentdefaultsharness). Agents can override these defaults.
+
+The fields below apply under either name.
+
+```yaml
+agentDefaults:
+  model: auto
+  runner: linux-build
+  environmentId: PAYMENTS_ENVIRONMENT_ID
+```
+
+| Field under `agentDefaults` | Required | When omitted | Description |
+| --- | --- | --- | --- |
+| `runner` | No | No runner selected here | Name of a runner defined under [`runners/`](#runnersnameyaml). See [runner OS requirements](https://docs.warp.dev/factories/runners/#operating-systems) before choosing a factory default. |
+| `environmentId` | No | Warp manages the workspace from the factory’s repositories | ID of an existing [environment](https://docs.warp.dev/factories/environments/). |
+| `secrets` | No | No defaults declared here | Managed secrets inherited by agents without their own list. An agent-level list replaces this list; factory-wide [`secrets`](#secrets) still apply. |
+| `mcpServers` | No | No defaults declared here | MCP servers inherited by agents without their own map. An agent-level map replaces this map; factory-wide servers still apply. Uses the [`mcpServers`](#mcpservers) syntax. |
+
+#### agentDefaults.model
+
+**Conditionally required.** Set exactly one of `model` or `harness`. The `model_id` used for runs. See [model choice for agents](https://docs.warp.dev/agents/inference/model-choice/). `model` is shorthand for the Warp Agent harness:
+
+```yaml
+model: auto
+```
+
+is equivalent to:
+
+```yaml
+harness:
+  type: oz
+  model: auto
+```
+
+`model` and `harness` are mutually exclusive everywhere they appear.
+
+#### Custom inference endpoints and BYOK
+
+Factory runs can use [team-managed API keys and endpoints](https://docs.warp.dev/enterprise/enterprise-features/team-managed-keys-and-endpoints/) with the Warp Agent harness (`type: oz`). Configure the provider credentials in the Admin Panel, not in the definition files. Personal [BYOK keys](https://docs.warp.dev/agents/inference/bring-your-own-api-key/) and [custom endpoints](https://docs.warp.dev/agents/inference/custom-inference-endpoint/) saved on your device aren’t available to factory cloud runs.
+
+| Inference source | `model` value |
+| --- | --- |
+| Team custom inference endpoint | `custom:<model-name>`, using the exact, case-sensitive model name configured on the endpoint, not its display alias or endpoint name. It must match exactly one configured model in the factory’s team, and both the endpoint and model must be enabled. |
+| Team provider API key (BYOK) | The standard Warp `model_id` from [Agent model choice](https://docs.warp.dev/agents/inference/model-choice/), such as `claude-5-5-sonnet-high`. Don’t add `custom:`. Warp uses the configured key for that provider. |
+
+For example, select a configured Fireworks AI endpoint model as the factory default:
+
+```yaml
+agentDefaults:
+  model: "custom:accounts/fireworks/models/glm-5p3"
+```
+
+Other endpoint model names use the same prefix, such as `custom:firerouter/opus` or `custom:accounts/fireworks/models/kimi-k3`.
+
+To select a different model for one worker, edit the YAML frontmatter in its existing [worker definition file](#agentsnameagentmd). An explicit worker model overrides the factory default:
+
+```markdown
+---
+model: "custom:accounts/fireworks/models/kimi-k3"
+---
+Review pull requests against the repository's standards.
+```
+
+If the same block already has `harness`, replace it with `model` rather than keeping both. A top-level `model` selects the Warp Agent even when the inherited default uses Claude Code or Codex; those harnesses use their own [model and authentication settings](#agentdefaultsharness).
+
+For a GitHub-backed factory, merge the change into its connected production branch and wait for a successful definition sync before starting a new run. Existing runs keep their selected model. See [definition validation](#validate-a-definition) if the change isn’t applied.
+
+#### agentDefaults.harness
+
+**Conditionally required.** Set exactly one of `model` or `harness`. The run harness and model. The object requires `type` and `model`. `type` accepts `oz`, `claude`, `codex`, `pi`, or `claude-code` (an alias for `claude`). See [harness identifiers](https://docs.warp.dev/factories/harnesses/#harness-identifiers) for names by configuration surface, and [supported harnesses](https://docs.warp.dev/factories/harnesses/) for availability and behavior.
+
+```yaml
+harness:
+  type: codex
+  model: gpt-5.3-codex
+  reasoningLevel: high
+  auth:
+    source: managedSecret
+    secretName: CODEX_API_KEY
+```
+
+Optional `auth` requires `source`:
+
+| `auth.source` | `auth.secretName` | Requirement |
+| --- | --- | --- |
+| `managedSecret` | Required | Name of the managed authentication secret. |
+| `workerEnvironment` | Not allowed | Requires a self-hosted `workerHost`; uses authentication from that worker’s environment. |
+
+The `oz` harness supplies its own credentials and rejects `auth` and `reasoningLevel`. Third-party harnesses accept optional `reasoningLevel`.
+
+Pi requires `model` in `provider/model` form. A managed secret or team default must match the model’s provider. For credentials configured on your self-hosted worker, use `auth.source: workerEnvironment`. See [Configuring the Pi harness](https://docs.warp.dev/factories/harnesses/pi/).
+
+For per-agent harnesses and managed-secret authentication, see [`multi-harness`](https://github.com/warpdotdev/warp-factory-examples/tree/484a8b431d79407a4623b57503be1dd983080cf5/examples/multi-harness). To use the dashboard instead, see [configuring a third-party harness](https://docs.warp.dev/factories/factory-agents/configuration/#configuring-a-third-party-harness).
+
+#### agentDefaults.workerHost
+
+**Optional.** Where runs execute: `warp` for Warp-hosted compute, or the ID of a connected [self-hosted worker](https://docs.warp.dev/factories/self-hosting/). Omit the key for the workspace default. At the agent or automation level, use `null` or an empty string to clear an inherited host. Configure the backend on the worker; the definition selects only the worker and runner.
+
+#### agentDefaults.computerUseModel
+
+**Optional.** The `model_id` used by [Computer Use](https://docs.warp.dev/agents/capabilities/computer-use/). Omit it for automatic selection.
+
+```yaml
+agentDefaults:
+  model: auto
+  computerUseModel: claude-5-5-sonnet-high
+```
+
+Use `computer-use-agent-auto` for automatic selection. A model suffix selects its effort level; `thinking` enables thinking, and `xhigh-fast` selects fast mode.
+
+| Model | Supported values |
+| --- | --- |
+| Auto | `computer-use-agent-auto` |
+| Claude Sonnet 5.5 | `claude-5-5-sonnet-low`, `claude-5-5-sonnet-medium`, `claude-5-5-sonnet-high`, `claude-5-5-sonnet-xhigh`, `claude-5-5-sonnet-max` |
+| Claude Opus 5.5 | `claude-5-5-opus-low`, `claude-5-5-opus-medium`, `claude-5-5-opus-high`, `claude-5-5-opus-xhigh`, `claude-5-5-opus-xhigh-fast`, `claude-5-5-opus-max` |
+| Claude Sonnet 5 | `claude-5-sonnet-low`, `claude-5-sonnet-medium`, `claude-5-sonnet-high`, `claude-5-sonnet-xhigh`, `claude-5-sonnet-max` |
+| Claude Opus 5 | `claude-5-opus-low`, `claude-5-opus-medium`, `claude-5-opus-high`, `claude-5-opus-xhigh`, `claude-5-opus-xhigh-fast`, `claude-5-opus-max` |
+| Claude Fable 5.2 | `claude-5-2-fable-low`, `claude-5-2-fable-medium`, `claude-5-2-fable-high`, `claude-5-2-fable-xhigh`, `claude-5-2-fable-max` |
+| Claude Fable 5.1 | `claude-5-1-fable-low`, `claude-5-1-fable-medium`, `claude-5-1-fable-high`, `claude-5-1-fable-xhigh`, `claude-5-1-fable-max` |
+| Claude Fable 5 | `claude-5-fable-low`, `claude-5-fable-medium`, `claude-5-fable-high`, `claude-5-fable-xhigh`, `claude-5-fable-max` |
+| Claude Opus 4.8 | `claude-4-8-opus-low`, `claude-4-8-opus-medium`, `claude-4-8-opus-high`, `claude-4-8-opus-xhigh`, `claude-4-8-opus-xhigh-fast`, `claude-4-8-opus-max` |
+| Claude Opus 4.7 | `claude-4-7-opus-high`, `claude-4-7-opus-xhigh`, `claude-4-7-opus-max` |
+| Claude Opus 4.6 | `claude-4-6-opus-high`, `claude-4-6-opus-max` |
+| Claude Sonnet 4.6 | `claude-4-6-sonnet-high`, `claude-4-6-sonnet-max` |
+| Claude Opus 4.5 | `claude-4-5-opus`, `claude-4-5-opus-thinking` |
+| Claude Sonnet 4.5 | `claude-4-5-sonnet`, `claude-4-5-sonnet-thinking` |
+| Claude Haiku 5.5 | `claude-5-5-haiku-low`, `claude-5-5-haiku-medium`, `claude-5-5-haiku-high`, `claude-5-5-haiku-xhigh`, `claude-5-5-haiku-max` |
+| Claude Haiku 4.5 | `claude-4-5-haiku` |
+
+The value must be available to your plan and workspace. See [model choice for agents](https://docs.warp.dev/agents/inference/model-choice/) for availability and data retention.
+
+Agents and automations can override `computerUseModel`. An omitted or `null` agent value inherits `agentDefaults.computerUseModel`; an automation inherits the selected agent’s effective value. The setting applies only to Computer Use on the Warp Agent harness (`type: oz`). Warp preserves but ignores it otherwise. It can appear with `model` or `harness` because it doesn’t select the main model.
+
+## agents/\<name>/agent.md
+
+**Required resource.** Every definition includes at least one agent file. Each agent has one file. The directory names the agent, the YAML frontmatter configures it, and the Markdown body contains its instructions.
+
+The same configuration keys apply to `workers/<name>/worker.md` in a `workers/` tree. Use the [existing layout](#directory-structure), without renaming keys or adding a second root.
+
+For a Blueprint worker, this file supplies execution settings and instructions shared across its stages. The Blueprint supplies the assigned stage’s procedure, inputs, outputs, and gates.
+
+```markdown
+---
+description: Reviews factory-produced pull requests
+agentType: REVIEW
+---
+
+Review each pull request against the repository's standards. Request
+changes when tests are missing; never approve your own edits.
+```
+
+All frontmatter keys are optional.
+
+| Field | Description |
+| --- | --- |
+| `description` | What the agent does. |
+| `workerRole` or [`agentType`](#agenttype) | The agent’s role. Set only one. |
+| `credentialStrategy` | Overrides the factory-level [`credentialStrategy`](#credentialstrategy). Omit it to keep the agent’s current setting. |
+| [`spawnableBy`](#spawnableby) | Workers allowed to start this worker, in addition to those permitted by the Blueprint. |
+| `networkPolicy` | Combines with the factory’s [`networkPolicy`](#networkpolicy); denials at either scope take precedence over user-configured allowances. |
+| `model`, `harness` | Override the corresponding [`agentDefaults`](#agentdefaults). Set at most one. |
+| `runner`, `environmentId`, `secrets`, `mcpServers`, `workerHost`, `computerUseModel` | Override the corresponding [`agentDefaults`](#agentdefaults), subject to each field’s inheritance rules. |
+| `idleTimeoutMinutes` | Keeps a completed session available for follow-up for 1 through 60 minutes. Omit it or use `null` to inherit. Without an inherited or run-level value, Warp uses 10 minutes, or 60 minutes for an orchestrated child run. |
+
+An agent’s `harness` object is a sparse override of [`agentDefaults.harness`](#agentdefaultsharness). Set `auth` to `null` to clear inherited authentication. Agent-level `mcpServers` entries use the same transport keys as the factory-level [`mcpServers`](#mcpservers) map.
+
+### agentType
+
+**Optional.** The agent’s role: `CUSTOM` (default), `FOREMAN` (alias `MAIN`), `TRIAGE`, `SPEC`, `IMPLEMENT`, `REVIEW`, or `VERIFY`. Every factory has one foreman, which serves as its entry point and the default automation target. See [Factory workers](https://docs.warp.dev/factories/factory-agents/) for role behavior.
+
+### spawnableBy
+
+**Optional.** Lists exact worker names from the same factory that may start this worker.
+
+Without a Blueprint, omitting `spawnableBy` lets only the foreman start a non-foreman worker. An empty list (`spawnableBy: []`) allows none; an explicit list allows only the named workers.
+
+With a Blueprint, `spawnableBy` permits named workers to launch this worker as an *ad hoc subagent*: a separate run for a subtask that reports results to its parent. The permission applies across the caller’s stages, not just one stage. Omitting the field or setting `[]` grants no ad hoc subagent permission, including to the foreman.
+
+Blueprint stage assignments and ad hoc subagent permissions are independent. An empty `spawnableBy` list doesn’t block Blueprint stage delegation, and a stage assignment alone doesn’t permit ad hoc subagent launches. Ad hoc subagents cannot advance the Blueprint, manage its gates, or complete the factory work item, even when the same worker is assigned a Blueprint stage.
+
+For example, if your factory declares an `implementer` worker, this researcher permits it to request research subtasks:
+
+```markdown
+---
+spawnableBy:
+  - implementer
+---
+
+Research the assigned question and return findings to your parent.
+```
+
+The researcher doesn’t need a Blueprint stage assignment. To allow a worker to launch ad hoc subagents of itself, include its own name in its `spawnableBy` list.
+
+## automations/\<name>/automation.md
+
+**Optional resource.** Each automation has one file. The directory names the automation, the frontmatter defines its triggers and execution settings, and the Markdown body contains the starting prompt.
+
+```markdown
+---
+agent: foreman
+triggers:
+  - provider: github
+    event: issue_labeled
+    filter:
+      repos: [acme/payments-service]
+      labels: [factory-ready]
+---
+
+Review the labeled issue and decide the next required stage. Return
+unresolved product questions to a human.
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | No | `true` | Turns the automation on or off. |
+| `worker` or `agent` | No | Foreman | The worker that handles the automation’s runs. Set only one. Mutually exclusive with `stage`. |
+| `stage` | No | None | Enters a named Blueprint stage through the foreman. Requires a Blueprint; cannot be combined with `worker`, `agent`, or execution overrides. |
+
+Use `stage` when the event must enter a particular part of the workflow, rather than repeat normal intake. Keep the automation body focused on the event’s context; the stage owns its procedure and worker settings. A follow-up to existing work retains that task’s selected Blueprint.
+
+### triggers
+
+**Required.** One or more events that start runs. Each trigger declares `provider` and `event`, and can include `filter` or, for scheduled runs, `schedule`.
+
+For exact provider and event strings, per-event filter keys, and examples, see [Events and filters for factory automations](https://docs.warp.dev/factories/automation-triggers/).
+
+Slack, Microsoft Teams, Linear, and Jira triggers require the matching [factory integration](https://docs.warp.dev/factories/connect-your-factory/#choose-a-source) to be connected. Code-forge triggers use the factory’s repositories and provider connection; see the [GitHub](https://docs.warp.dev/factories/integrations/github/), [GitLab](https://docs.warp.dev/factories/integrations/gitlab/), and [Azure DevOps](https://docs.warp.dev/factories/integrations/azure-devops/) integration guides. `webhook` triggers listen to [custom webhooks](https://docs.warp.dev/factories/webhooks/) declared under [`webhooks/`](#webhooksnameyaml).
+
+### triggers\[\].filter
+
+**Conditionally required.** Required for `webhook` / `received` and Microsoft Teams triggers; optional for other providers except `schedule`, which accepts no authored filters. Narrows which events start runs. Available keys depend on the provider and event. Keys combine with AND; within an inclusion list, any value can match. Omitting an optional list filter adds no restriction, but provider defaults still apply. For example, GitHub’s [`skip_bots` defaults to `all`](https://docs.warp.dev/factories/integrations/github/#events-from-bots-dont-start-work).
+
+A `webhook` trigger for `received` requires `webhook_ids`: a one-item list with one webhook UID. It supports `in` only and doesn’t accept a file name. To listen to multiple webhooks, add one trigger per UID. The optional `payload` pattern matches against the delivery’s JSON body with `in`, `not_in`, `exists`, and `contains` operators. See [webhook payload filters](https://docs.warp.dev/factories/automations/#payload-filters-for-webhook-triggers) for the pattern syntax.
+
+The [trigger reference](https://docs.warp.dev/factories/automation-triggers/) lists canonical API keys separately from definition-file aliases, with matcher syntax, provider-specific defaults, and deferred name-resolution limits.
+
+```yaml
+triggers:
+  - provider: webhook
+    event: received
+    filter:
+      webhook_ids: [WEBHOOK_UID]
+      payload:
+        status: [failed]
+```
+
+### triggers\[\].schedule
+
+**Conditionally required.** Required for `schedule` / `cron_fired` and invalid for other triggers. Defines an inline UTC schedule for a `schedule` / `cron_fired` trigger. The object requires `cron`, which accepts a five-field expression or a descriptor such as `@daily` or `@every 1h`. Use optional `name` to distinguish multiple schedules; at most one can omit it. Changing only `cron` updates a schedule, while changing `name` replaces it.
+
+Cron expressions reject `CRON_TZ=` and `TZ=` prefixes and six-field forms with seconds. Convert local clock times to UTC before setting `cron`. The schedule doesn’t adjust for daylight saving time.
+
+```yaml
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      name: weekday-mornings
+      cron: "0 9 * * 1-5"
+```
+
+### Execution overrides
+
+**Optional.** An automation can declare `displayName`, plus `model` or `harness`, `runner`, `environmentId`, `secrets`, `mcpServers`, `workerHost`, `computerUseModel`, and `idleTimeoutMinutes`. Use `null` to clear `displayName`. Execution settings override the target agent for runs from this automation.
+
+The `harness` object uses the same sparse override as an agent. Automation-level `mcpServers` use the [factory-level transport syntax](#mcpservers). Omit `idleTimeoutMinutes`, or set it to `null`, to inherit the target agent’s value.
+
+## runners/\<name>.yaml
+
+**Optional resource.** Runner files define compute. Agents and automations select a file by name with `runner`. See [cloud agent runners](https://docs.warp.dev/factories/runners/) for runtime behavior and [`sdlc-issue-to-pr`](https://github.com/warpdotdev/warp-factory-examples/tree/484a8b431d79407a4623b57503be1dd983080cf5/examples/sdlc-issue-to-pr) for Linux and macOS examples.
+
+```yaml
+description: Linux runner for payments builds and tests
+setupCommands:
+  - corepack enable
+instanceShape:
+  vcpus: 4
+  memoryGb: 8
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: ubuntu:22.04
+```
+
+| Field | Required | When omitted | Description |
+| --- | --- | --- | --- |
+| `description` | No | Not specified | A description of the runner. |
+| `setupCommands` | No | No commands declared here | Shell commands that run in order while the sandbox is prepared. |
+| `failureSessionRetentionMinutes` | No | Uses the environment setting | Keeps a failed session open for inspection for 1 through 60 minutes. |
+
+### instanceShape
+
+**Optional.** The compute size. Set both `vcpus` and `memoryGb`, or omit `instanceShape` for the workspace default.
+
+| Operating system | Supported sizes |
+| --- | --- |
+| Linux and Windows | Powers of two for both vCPUs and memory in GB. |
+| macOS | 4 vCPUs and 7 GB; 6 vCPUs and 14 GB; 8 vCPUs and 14 GB; 12 vCPUs and 28 GB; or 12 vCPUs and 56 GB. |
+
+### platform
+
+**Required.** The operating system and architecture:
+
+| `platform.os` | `platform.arch` | OS-specific settings |
+| --- | --- | --- |
+| `linux` (default) | `x86_64` (default) or `aarch64` | Requires `platform.linux.dockerImage`. |
+| `macos` | `aarch64` | `platform.mac.version` accepts `"14"`, `"15"`, `"26"`, or `"27"`. Quote the version; omitting `platform.mac` uses `"26"`. |
+| `windows` | `x86_64` | No OS-specific image setting. |
+
+For a private Linux image, set `linux.registryCredentialSecretName` to the name of a managed Docker registry (`docker_registry`) or AWS ECR (`aws_ecr_credential`) credential. The credential’s registry host must match the host in `linux.dockerImage`.
+
+## routers/\<name>.yaml
+
+**Optional resource.** Router files define factory-owned custom model routers. Use the file name anywhere the definition accepts a model.
+
+| Field | Requirement | Description |
+| --- | --- | --- |
+| `name` | Optional | Display label. |
+| `type` | Required | `complexity` or `prompt`. |
+| `default` | Required | Concrete model used when no route matches. |
+| `routing` | Optional | Type-specific routing rules. |
+
+```yaml
+name: By task
+type: prompt
+default: claude-5-5-sonnet-high
+routing:
+  - description: Routine documentation changes
+    model: claude-5-5-haiku-low
+  - description: Complex implementation or debugging
+    model: claude-5-5-opus-high
+```
+
+The optional `routing` field takes a different shape for each type:
+
+- **Complexity** - For `type: complexity`, `routing.easy`, `routing.medium`, and `routing.hard` optionally map complexity levels to concrete models.
+- **Prompt** - For `type: prompt`, `routing` is an ordered list of objects, each requiring `description` and `model`.
+
+Targets must be concrete supported models, not Auto models or other routers. See [custom model routers](https://docs.warp.dev/agents/inference/custom-routers/) for routing behavior.
+
+Factory members who can access the router can also select it from model catalogs in the factory dashboard, including agent settings and benchmark configurations.
+
+## benchmarks/\<suite-slug>/suite.yaml
+
+**Optional resource.** Benchmark suite files define trials for one agent or Blueprint stage, with reusable configurations and an ordered task list. The directory slug is the suite’s stable identity; changing `name` doesn’t move the file. See [benchmarking factory configurations](https://docs.warp.dev/factories/benchmarks/) for how to run a suite.
+
+```yaml
+name: Pull request review
+description: Compare configurations for the review agent.
+agent: reviewer
+configurations:
+  - name: Baseline
+    agents:
+      - agent: reviewer
+        model: auto
+  - name: Candidate
+    agents:
+      - agent: reviewer
+        model: auto-efficient
+tasks:
+  - broken-doc-link
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `name` | Yes | None | Suite display name; must be unique in the factory. |
+| `description` | No | Not specified | What the suite measures. |
+| `worker` or `agent` | Exactly one target | None | The factory worker used for every task. Set only one. Mutually exclusive with `stage`. |
+| `stage` | Exactly one target | None | Blueprint stage to enter directly for each trial. Trials stop when that stage completes. Mutually exclusive with `agent` or `worker`. |
+
+### correctnessScorer
+
+**Optional.** Overrides the built-in Correctness judge for this suite, independently of the agent under test. Omit an override to inherit its default.
+
+| Field | Description |
+| --- | --- |
+| `model` | Judge model or factory model-router reference. Defaults to the factory’s scoring model. |
+| `runner` | Named factory runner used by the judge. |
+
+### configurations
+
+**Optional.** One to six reusable configurations. Warp uses these presets when a benchmark run doesn’t supply configurations. Each configuration requires a unique `name`.
+
+The optional `workers` list, or its legacy alias `agents`, pins factory workers to models and harnesses for the configuration’s trials. Set only one list. The following table uses the legacy names:
+
+| Field in `configurations[].agents[]` | Required | Description |
+| --- | --- | --- |
+| `agent` | Yes | The factory agent’s name. List each agent once per configuration. |
+| `model` or `harness` | Exactly one | Model selection. A `harness` requires `type` and `model`; `type` accepts `oz`, `claude`, `claude-code`, or `codex`. Optional `auth` follows the [harness authentication rules](#agentdefaultsharness). |
+
+Omitted agents use their settings at launch time.
+
+#### Deprecated metadata
+
+Optional configuration `role` is accepted for compatibility. Warp ignores it and omits it when rewriting the suite.
+
+### tasks
+
+**Optional.** An ordered list of unique task slugs. Each slug matches one file under `benchmarks/<suite-slug>/tasks/`, and every task file appears once. A suite without tasks can be saved but not run.
+
+## benchmarks/\<suite-slug>/tasks/\<task-slug>.yaml
+
+**Optional resource.** Each task file belongs to its parent suite. The file name without `.yaml` is the stable task slug.
+
+```yaml
+title: Fix a broken documentation link
+prompt: Find the broken internal documentation link and update it.
+successCriteria: The destination resolves and the link text names the destination.
+startingRepoRefs:
+  - github.com:acme/payments-docs@0123456789abcdef0123456789abcdef01234567
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `title` | Yes | None | Task display name; must be unique within the suite and doesn’t need to match the task slug. |
+| `prompt` | Yes | None | Instructions sent to the agent. |
+| `successCriteria` | Yes | None | Correctness Scorer’s evaluation criteria. |
+| `sourceRunId` | No | Not specified | ID of the prior run that produced the task; can refer to a deleted run. |
+| `tags` | No | Not specified | Ordered list of task labels. |
+
+### startingRepoRefs
+
+**Optional.** The GitHub or GitLab repositories and commits used as the task’s starting state. Each entry accepts `github.com:OWNER/REPO@COMMIT_SHA`, `gitlab.com:OWNER/REPO@COMMIT_SHA`, or an object with `codeForge` (`GITHUB` or `GITLAB`), `owner`, `repo`, and `ref`. All four object fields are required. `COMMIT_SHA` and `ref` must be full 40-character commit SHAs, not branches or tags. Omit the key to use the agent’s checkout defaults.
+
+## scorers/\<name>/scorer.md
+
+**Optional resource.** Scorer files classify sampled runs against a rubric. The directory is a stable slug; `name` identifies the scorer. Frontmatter defines the labels and scoring settings, and the Markdown body holds the rubric. See [Configuring Scorers](https://docs.warp.dev/factories/measure-and-improve/scorers/) for how scores are used.
+
+```markdown
+---
+name: tests-run
+description: Checks whether implementation runs include test evidence.
+agents:
+  - reviewer
+labels:
+  - value: tests_run
+    description: The transcript contains a test command and its result.
+    score: 1
+  - value: tests_skipped
+    score: 0
+passingScore: 1
+samplingRate: 25
+model: claude-5-5-haiku-low
+---
+Evaluate whether the agent ran the relevant tests before finishing. Return
+exactly one declared label.
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `name` | Yes | None | Scorer name. Changing it doesn’t move the directory. |
+| `description` | No | Not specified | What the scorer checks. |
+| `output` | No | Not specified | Output form; `classification` is the supported value. |
+| `passingScore` | Yes | None | Passing threshold, from 0 through 1. |
+| `samplingRate` | No | `10` | Percentage of eligible runs to score, from 0 through 100. Rounds to two decimal places; `0` disables automatic scoring. |
+| `model` | Yes | None | Model that judges runs. |
+| `selfImprovement` | No | `false` | When `true`, failing scores can feed self-improvement, which proposes definition changes in pull requests. |
+
+### agents
+
+**Required as `workers` or `agents` for worker-scoped scoring.** Set only one. The workers whose runs the scorer evaluates. A string names one worker and scores only that run. To include child runs as evidence, use an object with required `name` and optional `includeDescendants: true`.
+
+```yaml
+agents:
+  - name: foreman
+    includeDescendants: true
+```
+
+### Scorer execution settings
+
+**Optional.** `runner`, `secrets`, and `mcpServers` override the factory’s `scorerDefaults` for this scorer. Scorer-level `mcpServers` use the [factory-level transport syntax](#mcpservers). Set shared values under `scorerDefaults` in `factory.yaml`.
+
+### labels
+
+**Required.** One to 20 classifications. Each label requires a unique `value` and a `score` from 0 through 1; `description` is optional. At least one label must meet `passingScore`, and at least one must fall below it.
+
+## webhooks/\<name>.yaml
+
+**Optional resource.** Webhook files define [authenticated URLs](https://docs.warp.dev/factories/webhooks/) for JSON POST requests. Automation `webhook` triggers subscribe to them; the file name identifies the webhook. `secretName` references an existing [managed secret](https://docs.warp.dev/factories/secrets/), not secret material.
+
+```yaml
+authMode: token
+secretName: INTERNAL_CI_WEBHOOK_SECRET
+deliveryIdHeader: X-CI-Run-Id
+enabled: true
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | No | `true` | Whether the webhook accepts deliveries. Set to `false` to stop deliveries without deleting it, or to create it before the provider issues a signing secret. See [Setting up a Vercel webhook](https://docs.warp.dev/factories/webhooks/vercel/). |
+
+You can’t change `authMode` or `signatureScheme` on an existing webhook. Delete and recreate it, or create the replacement under a different name.
+
+### authMode
+
+**Optional.** How deliveries authenticate: `token` (default, using an `Authorization: Bearer` header), `url_token` (secret in the URL path), or `signature` (the provider’s signature scheme). See [webhook authentication modes](https://docs.warp.dev/factories/webhooks/#authentication-modes).
+
+### signatureScheme
+
+**Conditionally required.** Required for `authMode: signature` and invalid otherwise. The provider signature to verify: `github`, `pagerduty`, `sentry`, `standard_webhooks`, `stripe`, or `vercel`.
+
+### secretName
+
+**Required.** The managed secret containing the bearer token, URL token, or provider signing secret. A `url_token` secret becomes part of the ingress URL and accepts only letters, digits, `-`, `.`, `_`, and `~`.
+
+### deliveryIdHeader
+
+**Optional.** The sender’s delivery ID header, used to deduplicate retries. It accepts up to 64 characters and must be a valid HTTP header name. Credential-bearing headers such as `Authorization`, `Cookie`, and provider signature headers are rejected.
+
+On a Warp-managed factory, creating a webhook in the dashboard writes this file for you and stores the secret under the name you enter in the “Secret name” field.
+
+## Skills
+
+**Optional resource.** A skill is a directory containing `SKILL.md`, not a YAML key. Put shared skills under `skills/`. Worker-specific skills use `workers/<name>/skills/` in a `workers/` tree or `agents/<name>/skills/` in an `agents/` tree. To reuse skills elsewhere in the same repository or in an external repository, add a YAML reference file instead of copying the skill folders. See [Factory skills](https://docs.warp.dev/factories/factory-skills/) for placement and [Skills for agents](https://docs.warp.dev/agents/capabilities/skills/) for the file format.
+
+### Skill reference files
+
+Reference files select skills from one source repository. Place a `.yaml` or `.yml` file directly in `skills/` to share its selected skills with every worker, or in that worker’s matching `workers/<name>/skills/` or `agents/<name>/skills/` directory. The file name is a label; YAML files nested inside a skill folder aren’t reference files.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `source` | Yes | Repository shorthand, `[<host>:]<owner>/<repo>[@<ref>]`, or a mapping with `owner`, `repo`, optional `codeForge`, and optional `ref`. |
+| `include` | Yes | Non-empty list of skill names, repository-relative paths, or globs to load. |
+| `exclude` | No | Names, paths, or globs removed from the included skills. |
+
+The host is `github.com`, `gitlab.com`, or `dev.azure.com`; mapping-form `codeForge` uses `GITHUB`, `GITLAB`, or `AZURE_DEVOPS`. Omit the forge only when the factory uses exactly one code forge. An explicit forge must be among the factory’s [code forges](#codeforges).
+
+#### Shared skills in the same repository
+
+Suppose `acme/payments-service` contains the factory definition in `factory/` and shared skills in `.agents/skills/`. This reference file gives every factory agent the repository’s review procedure:
+
+```yaml
+source: github.com:acme/payments-service
+include:
+  - .agents/skills/code-review/SKILL.md
+```
+
+Paths are relative to the source repository root, not to the reference file or `factory.yaml`. A path can name a skill folder or its `SKILL.md`; absolute paths and `..` segments aren’t supported.
+
+#### Skills in an external repository
+
+This agent-level reference loads selected skills from `acme/shared-skills` for the reviewer:
+
+```yaml
+source: github.com:acme/shared-skills@v1.4.0
+include:
+  - safe-secrets
+  - skills/release-notes/SKILL.md
+  - "frontend/*"
+exclude:
+  - "frontend/legacy-*"
+```
+
+A plain name such as `safe-secrets` matches the `name` in `SKILL.md` frontmatter in the repository’s [standard skill folders](https://docs.warp.dev/agents/capabilities/skills/#project-skills). A glob without `/` matches skill names; a glob with `/` matches skill folder paths. `*` matches within one path segment, `**` across segments, and `?` and `[...]` are also supported. Quote entries that start with `*`.
+
+Only the selected skill folders, including their supporting files, load as skills. Referencing a repository doesn’t add it to the agent’s workspace. Public source repositories need no additional setup; a private source repository must be attached in the factory’s [`repositories`](#repositories).
+
+#### Pin skills to a commit
+
+Without a ref, each run loads the latest commit on the source repository’s default branch. A ref can name a branch, tag, or commit; a branch wins when a branch and tag share a name.
+
+To load a particular version of a skill file, pin its source to a full 40-character lowercase commit SHA:
+
+```yaml
+source: github.com:acme/shared-skills@0123456789abcdef0123456789abcdef01234567
+include:
+  - skills/release-notes/SKILL.md
+```
+
+Replace the example SHA with the commit containing the file version you want. The SHA pins the source repository revision, including the skill’s supporting files, not a Git blob or an individual file hash. Short SHAs and 64-character SHAs aren’t supported as commit pins.
+
+The equivalent mapping form keeps the repository and revision separate:
+
+```yaml
+source:
+  codeForge: GITHUB
+  owner: acme
+  repo: shared-skills
+  ref: "0123456789abcdef0123456789abcdef01234567"
+include:
+  - skills/release-notes/SKILL.md
+```
+
+## Example factory definition
+
+This definition includes one repository, a foreman, an automation triggered by a GitHub label, and a Linux runner. Replace `PAYMENTS_ENVIRONMENT_ID` and `SENTRY_MCP_SERVER_ID` with existing environment and MCP server IDs. Create a managed secret named `SENTRY_AUTH_TOKEN`, or replace that name with an existing secret.
+
+For more complete definitions, see [warp-factory-examples](https://github.com/warpdotdev/warp-factory-examples).
+
+```yaml
+schemaVersion: v1alpha1
+name: payments-factory
+description: Processes approved work for the payments service
+alias: payments
+repositories:
+  - owner: acme
+    name: payments-service
+agentDefaults:
+  model: auto
+  runner: linux-build
+  environmentId: PAYMENTS_ENVIRONMENT_ID
+```
+
+```markdown
+---
+description: Routes approved payments work through the factory
+agentType: FOREMAN
+secrets:
+  - SENTRY_AUTH_TOKEN
+mcpServers:
+  sentry:
+    warpId: SENTRY_MCP_SERVER_ID
+---
+
+Own each work item from intake through human handoff.
+
+Confirm the request is ready before dispatching implementation. Require
+repository validation and independent review before marking work complete.
+```
+
+```markdown
+---
+enabled: true
+agent: foreman
+triggers:
+  - provider: github
+    event: issue_labeled
+    filter:
+      repos: [acme/payments-service]
+      labels: [factory-ready]
+---
+
+Review the labeled issue and decide the next required stage. Preserve the
+issue's acceptance criteria and return unresolved product questions to a human.
+```
+
+```yaml
+description: Linux runner for payments builds and tests
+setupCommands:
+  - corepack enable
+instanceShape:
+  vcpus: 4
+  memoryGb: 8
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: ubuntu:22.04
+```
+
+### Routing to a self-hosted worker
+
+Set [`agentDefaults.workerHost`](#agentdefaultsworkerhost) to a connected worker’s ID:
+
+```yaml
+agentDefaults:
+  model: auto
+  runner: linux-build
+  workerHost: SELF_HOSTED_WORKER_ID
+```
+
+Replace `SELF_HOSTED_WORKER_ID` with the worker’s ID and pair it with a runner whose `platform` matches the worker. See the [Self-hosting quickstart](https://docs.warp.dev/factories/self-hosting/quickstart/) or copy [`self-hosted-worker`](https://github.com/warpdotdev/warp-factory-examples/tree/484a8b431d79407a4623b57503be1dd983080cf5/examples/self-hosted-worker).
+
+## Related pages
+
+- [Factory MCP for coding agents](https://docs.warp.dev/factories/factory-mcp/) - Read schemas and validate definitions through an agent
+- [Factory-definition pull request checks](https://docs.warp.dev/factories/integrations/github/#factory-definition-pull-request-checks) - Review validation results and protect merges
+- [Factory dashboard](https://docs.warp.dev/factories/factory-dashboard/#edit-definitions-in-the-factory-definition-tab) - Edit a Warp-managed definition
+- [warp-factory-examples](https://github.com/warpdotdev/warp-factory-examples) - Copy complete definitions and validation workflows
