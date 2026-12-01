@@ -20,6 +20,6 @@ Artículo del blog de Warp que recorre cada parte de la definición de su fábri
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/software-factory|software-factory]]
+- [[software-factory|software-factory]]
 
 Leído completo. Extraída solo la definición de fábrica.

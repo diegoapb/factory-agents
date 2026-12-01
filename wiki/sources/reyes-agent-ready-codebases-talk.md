@@ -26,6 +26,6 @@ Lo que frena a los agentes de código no es el modelo, sino qué tan bien se pue
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/measurement-strategies|measurement-strategies]]
+- [[measurement-strategies|measurement-strategies]]
 
 Extraído hasta ahora: lo que la charla dice sobre medir, validar y mejorar. Faltan las entidades (Factory AI, Droid) y sus relaciones.

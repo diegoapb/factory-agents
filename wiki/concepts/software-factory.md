@@ -63,8 +63,8 @@ Las cuatro fuentes son de Warp, así que por ahora hay una sola voz. Falta contr
 
 ## Relaciones
 
-- se mide con → [[projects/factory-agents/wiki/definitions/measurement-strategies|measurement-strategies]] — según [[projects/factory-agents/wiki/sources/lloyd-self-improving-software-factory-talk|lloyd-self-improving-software-factory-talk]]
-- está hecha de → [[projects/factory-agents/wiki/definitions/domain-specific-agent|domain-specific-agent]] (los agentes especializados a los que reparte el *foreman*) — según [[projects/factory-agents/wiki/sources/warp-factory-as-code-blog|warp-factory-as-code-blog]]
+- se mide con → [[measurement-strategies|measurement-strategies]] — según [[projects/factory-agents/wiki/sources/lloyd-self-improving-software-factory-talk|lloyd-self-improving-software-factory-talk]]
+- está hecha de → [[domain-specific-agent|domain-specific-agent]] (los agentes especializados a los que reparte el *foreman*) — según [[projects/factory-agents/wiki/sources/warp-factory-as-code-blog|warp-factory-as-code-blog]]
 
 ## Preguntas abiertas
 

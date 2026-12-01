@@ -50,16 +50,27 @@ Verbos de ejemplo: *es un tipo de*, *es parte de*, *usa*, *crea*, *coordina*, *s
 - [[projects/factory-agents/wiki/sources/warp-factory-as-code-blog|warp-factory-as-code-blog]] — blog de Warp: cada parte de la definición de su fábrica.
 - [[projects/factory-agents/wiki/sources/warp-factory-definition-docs|warp-factory-definition-docs]] — referencia de Warp: archivos y campos de una definición. Leída en parte.
 - [[projects/factory-agents/wiki/sources/warp-factory-examples-repo|warp-factory-examples-repo]] — repo de Warp con fábricas de ejemplo.
+- [[projects/factory-agents/wiki/sources/roche-jev-as-judge-talk|roche-jev-as-judge-talk]] — charla de Seán Roche: Jev probado como juez de evaluaciones de agentes frente a tres jueces LLM. Leída completa.
+- [[projects/factory-agents/wiki/sources/shea-roche-jev-agent-evaluator-blog|shea-roche-jev-agent-evaluator-blog]] — blog de LangChain, de Shea y Roche: qué es Jev y los resultados del experimento. Leído completo; las tablas en imagen, no.
+- [[projects/factory-agents/wiki/sources/gupta-agent-control-plane-talk|gupta-agent-control-plane-talk]] — charla de Nishant Gupta: plano de control para flotas de agentes. Extraídos los dos planos, las siete funciones y el ciclo de vida.
 
 ## Definiciones
 
-- [[projects/factory-agents/wiki/definitions/domain-specific-agent|domain-specific-agent]] — agente acotado a un solo proceso; incluye la definición de Schroeder y sus cinco principios.
-- [[projects/factory-agents/wiki/definitions/agent-anatomy|agent-anatomy]] — las ocho piezas de las que está hecho un agente, según el mapa de Schroeder.
-- [[projects/factory-agents/wiki/definitions/measurement-strategies|measurement-strategies]] — 22 patrones para definir «terminado», validar, medir y mejorar una fábrica, en cuatro fases.
-- [[projects/factory-agents/wiki/definitions/multi-agent-strategies|multi-agent-strategies]] — las cinco formas en que los agentes se comunican, según Alvoeiro.
-- [[projects/factory-agents/wiki/definitions/mission|mission]] — cómo Factory organiza un trabajo largo: etapas y tres roles (orquestador, trabajador, validador).
-- [[projects/factory-agents/wiki/definitions/software-factory|software-factory]] — qué es una fábrica, en palabras y en código, según Warp.
+- [[domain-specific-agent|domain-specific-agent]] — agente acotado a un solo proceso; incluye la definición de Schroeder y sus cinco principios.
+- [[projects/factory-agents/wiki/concepts/general-purpose-agent|general-purpose-agent]] — modelo grande con herramientas y skills para cualquier tarea; por qué Schroeder lo considera insuficiente.
+- [[agent-anatomy|agent-anatomy]] — las ocho piezas de las que está hecho un agente, según el mapa de Schroeder.
+- [[measurement-strategies|measurement-strategies]] — 22 patrones para definir «terminado», validar, medir y mejorar una fábrica, en cuatro fases.
+- [[multi-agent-strategies|multi-agent-strategies]] — las cinco formas en que los agentes se comunican, según Alvoeiro.
+- [[mission|mission]] — cómo Factory organiza un trabajo largo: etapas y tres roles (orquestador, trabajador, validador).
+- [[software-factory|software-factory]] — qué es una fábrica, en palabras y en código, según Warp.
+- [[agent-lifecycle|agent-lifecycle]] — las etapas de un agente, de aprovisionar a retirar, según Gupta.
+- [[projects/factory-agents/wiki/concepts/agent-control-plane|agent-control-plane]] — la capa que gobierna una flota de agentes y sus siete funciones, según Gupta; incluye el dibujo de la arquitectura.
+- [[projects/factory-agents/wiki/concepts/data-plane|data-plane]] — lo gobernado: agentes, herramientas, modelos y datos, según Gupta.
 
 ## Entidades
+
+- [[projects/factory-agents/wiki/entities/jev|jev]] — producto de TypeSafe AI: un modelo «System One» que decide en vez de escribir texto; qué es, por qué importa y sus límites.
+- [[projects/factory-agents/wiki/entities/daniel-shea|daniel-shea]] — persona: ideó e hizo el experimento de Jev como juez.
+- [[projects/factory-agents/wiki/entities/sean-roche|sean-roche]] — persona: presentó la charla y escribió el blog del experimento.
 
 ## Por ubicar

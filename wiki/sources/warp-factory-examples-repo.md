@@ -19,6 +19,6 @@ Repositorio de Warp con fábricas de ejemplo definidas como archivos. [[projects
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/software-factory|software-factory]]
+- [[software-factory|software-factory]]
 
 Leída la portada del repo, no los archivos de cada ejemplo. La fecha de publicación es la de captura.

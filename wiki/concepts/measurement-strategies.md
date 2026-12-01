@@ -86,8 +86,8 @@ Cada fuente mide en un nivel distinto:
 
 ## Relaciones
 
-- usa → [[projects/factory-agents/wiki/definitions/multi-agent-strategies|multi-agent-strategies]] (creador–verificador) — según [[projects/factory-agents/wiki/sources/alvoeiro-multi-agent-architecture-talk|alvoeiro-multi-agent-architecture-talk]]
-- se aplica mejor a → [[projects/factory-agents/wiki/definitions/domain-specific-agent|domain-specific-agent]] — según [[projects/factory-agents/wiki/sources/schroeder-standard-agents-talk|schroeder-standard-agents-talk]]
+- usa → [[multi-agent-strategies|multi-agent-strategies]] (creador–verificador) — según [[projects/factory-agents/wiki/sources/alvoeiro-multi-agent-architecture-talk|alvoeiro-multi-agent-architecture-talk]]
+- se aplica mejor a → [[domain-specific-agent|domain-specific-agent]] — según [[projects/factory-agents/wiki/sources/schroeder-standard-agents-talk|schroeder-standard-agents-talk]]
 
 ## Preguntas abiertas
 

@@ -1,13 +1,20 @@
 ---
 type: concept
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 # Misión
 
 *Mission.* La forma en que Factory organiza un trabajo largo entre varios agentes: describes un objetivo, apruebas un plan y el sistema lo ejecuta durante horas o días ([4:03](https://www.youtube.com/watch?v=ow1we5PzK-o&t=238s)). No es una sola sesión de un agente, sino un conjunto de agentes que se pasan el trabajo con relevos estructurados y un estado compartido ([4:27](https://www.youtube.com/watch?v=ow1we5PzK-o&t=262s)).
 
 Fuente: Luke Alvoeiro, Factory — [[projects/factory-agents/wiki/sources/alvoeiro-multi-agent-architecture-talk|alvoeiro-multi-agent-architecture-talk]] · [[projects/factory-agents/raw/The Multi-Agent Architecture That Actually Ships — Luke Alvoeiro, Factory#Introducing 'Missions' The three-role architecture (Orchestrator, Workers, Validators)|transcripción]]
+
+> [!note] La premisa de cada rol
+> - **Orchestrator:** define qué significa «terminado» antes de que exista código ([4:42](https://www.youtube.com/watch?v=ow1we5PzK-o&t=277s)).
+> - **Worker:** empieza cada funcionalidad con contexto limpio, sin arrastrar lo anterior ([5:17](https://www.youtube.com/watch?v=ow1we5PzK-o&t=312s)).
+> - **Validator:** no ha visto el código antes, así que no tiene nada que defender ([7:59](https://www.youtube.com/watch?v=ow1we5PzK-o&t=474s)).
+
+![[projects/factory-agents/wiki/assets/mission-roles.excalidraw]]
 
 ## Etapas
 
@@ -29,4 +36,4 @@ Hay dos validadores: uno corre pruebas y revisión de código; el otro usa la ap
 
 ## Relaciones
 
-- combina cuatro de las → [[projects/factory-agents/wiki/definitions/multi-agent-strategies|multi-agent-strategies]] (delegación, creador–verificador, difusión y negociación) — según [[projects/factory-agents/wiki/sources/alvoeiro-multi-agent-architecture-talk|alvoeiro-multi-agent-architecture-talk]]
+- combina cuatro de las → [[multi-agent-strategies|multi-agent-strategies]] (delegación, creador–verificador, difusión y negociación) — según [[projects/factory-agents/wiki/sources/alvoeiro-multi-agent-architecture-talk|alvoeiro-multi-agent-architecture-talk]]

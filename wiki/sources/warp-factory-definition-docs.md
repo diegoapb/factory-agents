@@ -19,6 +19,6 @@ Referencia de Warp: estructura de archivos y campos con los que se define una f�
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/software-factory|software-factory]]
+- [[software-factory|software-factory]]
 
 Leído solo el inicio, la estructura de carpetas y el ejemplo final. El detalle de cada campo está sin integrar.

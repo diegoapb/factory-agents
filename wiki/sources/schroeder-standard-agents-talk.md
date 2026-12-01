@@ -25,7 +25,7 @@ Las empresas siguen construyendo sus propios agentes, pero cada uno a su manera,
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/domain-specific-agent|domain-specific-agent]]
-- [[projects/factory-agents/wiki/definitions/agent-anatomy|agent-anatomy]]
+- [[domain-specific-agent|domain-specific-agent]]
+- [[agent-anatomy|agent-anatomy]]
 
 Extraído hasta ahora: las definiciones de agente de dominio específico y de anatomía de un agente. Faltan las entidades y sus relaciones.

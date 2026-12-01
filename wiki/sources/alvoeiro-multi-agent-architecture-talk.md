@@ -25,8 +25,8 @@ Propone una taxonomía de cinco estrategias multiagente y muestra cómo Factory 
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/multi-agent-strategies|multi-agent-strategies]]
-- [[projects/factory-agents/wiki/definitions/measurement-strategies|measurement-strategies]]
-- [[projects/factory-agents/wiki/definitions/mission|mission]]
+- [[multi-agent-strategies|multi-agent-strategies]]
+- [[measurement-strategies|measurement-strategies]]
+- [[mission|mission]]
 
 Extraído hasta ahora: la taxonomía (minutos 1:50 a 4:16) y lo relativo a validación (4:42 a 8:47, 12:17, 13:23 y 15:17). También la misión, con sus etapas y roles (4:03 a 10:15). Faltan la selección de modelo por rol y las entidades.

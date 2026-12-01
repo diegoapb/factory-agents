@@ -25,7 +25,7 @@ Las empresas pasan de ingenieros que dan instrucciones a agentes en su laptop a 
 
 ## Conceptos que toca
 
-- [[projects/factory-agents/wiki/definitions/measurement-strategies|measurement-strategies]]
-- [[projects/factory-agents/wiki/definitions/software-factory|software-factory]]
+- [[measurement-strategies|measurement-strategies]]
+- [[software-factory|software-factory]]
 
 Extraído hasta ahora: lo que la charla dice sobre medir, validar y mejorar. Faltan la definición de fábrica de software, las entidades (Warp, Warp Factories) y la pila de la fábrica.

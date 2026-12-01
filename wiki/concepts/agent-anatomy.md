@@ -34,4 +34,4 @@ Solo hay una definición por ahora.
 
 ## Relaciones
 
-- es la composición de → [[projects/factory-agents/wiki/definitions/domain-specific-agent|domain-specific-agent]] — según [[projects/factory-agents/wiki/sources/schroeder-standard-agents-talk|schroeder-standard-agents-talk]]
+- es la composición de → [[domain-specific-agent|domain-specific-agent]] — según [[projects/factory-agents/wiki/sources/schroeder-standard-agents-talk|schroeder-standard-agents-talk]]
